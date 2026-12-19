@@ -1,0 +1,151 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Habit Tracker · Preview</title><style>:root{color-scheme:light dark}body{margin:0;background:light-dark(#e6e9ed,#28282c)}#habit-ios{box-sizing:border-box}*{box-sizing:border-box}</style><body><div style="padding:16px 4px">
+<div id="habit-ios" aria-label="Habit tracker"></div>
+</div>
+<style>
+#habit-ios{--paper:light-dark(#f4f4f8,#101012);--panel:light-dark(white,#202022);--ink:light-dark(#17171b,#fafafa);--dim:light-dark(#696971,#aaaab1);--line:light-dark(#e5e5eb,#363639);background:var(--paper);color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:auto;max-width:390px;min-height:654px;padding:16px 18px 42px;border:1px solid var(--line);border-radius:38px;box-shadow:0 10px 32px #0001;position:relative}
+#habit-ios *{box-sizing:border-box}
+#habit-ios:after{content:"";position:absolute;bottom:10px;left:34%;width:32%;height:5px;background:var(--ink);border-radius:9px}
+#habit-ios button,#habit-ios input{font:inherit;background:none;border:none;padding:0;color:inherit;min-width:0}
+#habit-ios button{min-height:44px;cursor:pointer}
+#habit-ios .flex{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#habit-ios .status{font-size:14px;font-weight:650;padding:0 11px;margin-bottom:28px}
+#habit-ios h1{font:bold 34px/1.2 -apple-system,system-ui;letter-spacing:-1.2px;margin:2px 0;overflow-wrap:anywhere}
+#habit-ios small{display:block;color:var(--dim);font-size:13px;margin-top:3px}
+#habit-ios .box{background:var(--panel);border-radius:21px;padding:0 12px;margin-top:18px}
+#habit-ios .item+.item{border-top:1px solid var(--line)}
+#habit-ios .name{flex:1;text-align:left;font-weight:550;letter-spacing:-.3px;overflow-wrap:anywhere;padding:15px 0}
+#habit-ios small{font-weight:400;letter-spacing:0}
+#habit-ios .symbol,#habit-ios .plus,#habit-ios .tick{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;flex:none}
+#habit-ios .plus,#habit-ios .yes .tick{background:var(--tone);color:white}
+#habit-ios .symbol{font:25px/1 "Apple Color Emoji","Segoe UI Emoji",emoji;background:color-mix(in srgb,var(--c) 12%,var(--panel));color:var(--c);border-radius:14px}
+#habit-ios .tick{width:28px;height:28px;border:2px solid color-mix(in srgb,var(--dim) 42%,transparent)}
+#habit-ios .yes .tick{border:none}
+#habit-ios .check{width:44px;display:grid;place-items:center}
+#habit-ios .link{color:var(--tone);font-weight:550}
+#habit-ios .grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;align-items:center;font-size:14px}
+#habit-ios .grid span{display:grid;place-items:center;margin:auto;width:31px;height:31px;border-radius:50%}
+#habit-ios .grid [aria-pressed=true] span{background:var(--tone);color:white}
+#habit-ios input{width:100%;height:56px}
+#habit-ios button:disabled{opacity:.38}
+#habit-ios .plus{position:absolute;bottom:32px;right:22px;width:56px;height:56px;box-shadow:0 5px 14px #0002}
+#habit-ios .more{background:var(--panel);width:44px;border-radius:50%;font-weight:700;letter-spacing:2px}
+#habit-ios .group{margin:18px 8px -10px;font-size:15px}
+#habit-ios label{padding:14px 0}
+#habit-ios select{font:inherit;color:var(--tone);border:0;background:var(--panel)}
+#habit-ios input[type=checkbox]{width:22px;height:22px;accent-color:var(--tone)}
+</style>
+<script>
+(()=>{
+const root=document.getElementById('habit-ios'),style={accent:'#13836c',streaks:true,icons:true}
+const colors=['#8462cd','#d77925','#3781cc','#238966','#cb577b']
+const segmenter=new Intl.Segmenter(undefined,{granularity:'grapheme'})
+function iconOf(value){
+ const first=segmenter.segment(String(value||'').trim()).containing(0)?.segment
+ return first&&/^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3|\p{Emoji_Presentation})/u.test(first)?first:''
+}
+let editing=-1,chosen='⭐'
+const emojis=['🧘','👟','📚','🍎','🤸']
+const svg=p=>'<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+p+'"/></svg>'
+const arr=n=>Array.from({length:n},(_,i)=>i+1)
+let habits=['Meditate','Morning walk','Read 20 pages','No added sugar','Stretch'].map((name,i)=>({name,i,start:1,days:arr(19).filter(d=>![[3,7],[5,14],[4,9,15,19],[6,10,19],[7,12,17,19]][i].includes(d))}))
+let page=-1,pick=3,draft=''
+const periods=['Anytime','Morning','Afternoon','Evening']
+habits.forEach((habit,index)=>habit.period=[1,1,2,0,3][index])
+let grouped=false,alphabetical=false
+function stats(h){
+let run=0,best=0
+for(let d=1;d<=(h.days.includes(19)?19:18);d++){run=h.days.includes(d)?run+1:0;best=Math.max(run,best)}
+return [run,best,h.days.length]
+}
+function draw(){
+root.style.setProperty('--tone',style.accent)
+root.innerHTML='<div class="status flex">9:41<svg width="65" height="14" viewBox="0 0 65 14" fill="currentColor"><path d="M0 12V9h3v3zm5 0V7h3v5zm5 0V4h3v8zm5 0V1h3v11zM22 5Q30-3 38 5l-2 2Q30 1 24 7zm3 3q5-5 10 0l-2 2q-3-3-6 0zm3 3q2-2 4 0l-2 2z"/><rect x="43" y="2" width="20" height="10" rx="3" stroke="currentColor" fill="none"/><rect x="45" y="4" width="16" height="6" rx="1"/></svg></div>'
+const add=html=>root.insertAdjacentHTML('beforeend',html)
+root.style.paddingBottom=page===-1?'110px':'42px'
+if(page===-3){
+ add('<div class="flex"><h1>Settings</h1><button class="link" data-act="back">Done</button></div>')
+ add('<div class="box"><label class="flex item">Sort by<select id="sort"><option>List order</option><option>Name</option></select></label><label class="flex item">Group by time of day<input id="group" type="checkbox"></label></div>')
+ add('<div class="box"><label class="flex item">Show emoji<input id="icons" type="checkbox"></label><label class="flex item">Show streaks<input id="streaks" type="checkbox"></label></div>')
+ const sort=root.querySelector('#sort')
+ sort.selectedIndex=Number(alphabetical)
+ sort.onchange=()=>alphabetical=sort.selectedIndex===1
+ for(const el of root.querySelectorAll('input')){
+  el.checked=el.id==='group'?grouped:style[el.id]
+  el.onchange=()=>{if(el.id==='group')grouped=el.checked;else style[el.id]=el.checked}
+ }
+}else if(page===-1){
+const done=habits.filter(h=>h.days.includes(19)).length
+add('<div class="flex"><h1 style="font-size:28px">Saturday, Dec 19</h1><button class="more" data-act="settings" aria-label="Settings and list options">•••</button><button class="plus" aria-label="Add habit" data-act="new">'+svg('M12 3v18M3 12h18')+'</button></div><div style="margin:19px 2px 0;font-size:14px;font-weight:550" aria-live="polite">'+done+' of '+habits.length+' complete</div><div style="background:var(--line);height:7px;border-radius:8px;margin:9px 2px 24px"><div style="height:100%;border-radius:8px;background:var(--tone);width:'+100*done/habits.length+'%"></div></div>')
+const order=habits.map((_,i)=>i)
+if(alphabetical)order.sort((a,b)=>habits[a].name.localeCompare(habits[b].name))
+for(const period of grouped?[1,2,3,0]:[null]){
+ const indices=order.filter(i=>period===null||habits[i].period===period)
+ if(!indices.length)continue
+ if(grouped)add('<h2 class="group">'+periods[period]+'</h2>')
+ const list=document.createElement('div')
+ list.className='box'
+ root.append(list)
+ indices.forEach(j=>{
+ const h=habits[j]
+const on=h.days.includes(19),n=stats(h)[0]
+const row=document.createElement('div')
+row.className='item flex'+(on?' yes':'')
+row.innerHTML=(style.icons?'<button class="symbol" data-act="edit" data-id="'+j+'" style="--c:'+colors[h.i]+'"></button>':'')+'<button class="name" data-act="open" data-id="'+j+'"><span></span>'+(style.streaks?'<small>'+(n?n+'-day streak':'Start a streak')+'</small>':'')+'</button><button class="check" data-act="toggle" data-id="'+j+'" aria-pressed="'+on+'"><span class="tick">'+(on?svg('M5 12l5 5 9-10'):'')+'</span></button>'
+const icon=row.querySelector('.symbol')
+if(icon){icon.textContent=iconOf(h.icon)||emojis[h.i];icon.ariaLabel='Edit icon for '+h.name}
+row.querySelector('.name span').textContent=h.name
+row.querySelector('.check').ariaLabel='Complete '+h.name
+list.append(row)
+})
+}
+}else if(page===-2){
+const edit=editing>=0
+add('<div class="flex"><button class="link" data-act="back">Cancel</button><b>'+(edit?'Edit Habit':'New Habit')+'</b><button class="link" data-act="save">'+(edit?'Save':'Add')+'</button></div><div class="box flex" style="padding-block:8px"><input class="symbol" style="text-align:center;width:48px;height:48px;--c:'+colors[pick]+'" aria-label="Habit emoji" placeholder="⭐"><input aria-label="Habit name" maxlength="40" placeholder="Habit name"></div><small style="padding:12px;line-height:1.5">Select the icon and press ⌃ Control + ⌘ Command + Space, or paste any emoji.</small>')
+add('<label class="box flex" style="padding:16px">Time of day<select>'+periods.map(p=>'<option>'+p+'</option>').join('')+'</select></label>')
+root.querySelector('select').selectedIndex=edit?habits[editing].period:0
+const [icon,input]=root.querySelectorAll('input')
+icon.value=chosen
+input.value=draft
+const update=()=>{
+ draft=input.value
+ root.querySelector('[data-act=save]').disabled=!draft.trim()||!!icon.value&&!iconOf(icon.value)
+}
+icon.onfocus=icon.onclick=()=>icon.select()
+icon.oninput=e=>{
+ if(e.isComposing)return
+ chosen=iconOf(e.data)||iconOf(icon.value)||'⭐'
+ if(icon.value)icon.value=chosen
+ icon.select()
+ update()
+}
+input.oninput=update
+update()
+input.onkeydown=icon.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)root.querySelector('[data-act=save]').click()}
+if(edit)icon.focus()
+else input.focus()
+}else{
+const h=habits[page]
+add('<button class="link flex" data-act="back">'+svg('M15 5l-7 7 7 7')+'Habits</button><h1></h1><div class="box flex" style="padding:20px;text-align:center">'+stats(h).map((n,i)=>'<div><strong style="font-size:26px">'+n+'</strong><small>'+['Streak','Best','Total days'][i]+'</small></div>').join('')+'</div><div class="box" style="padding:18px 6px"><b style="padding-left:10px">December 2026</b><div class="grid" style="margin-top:14px">'+[...'SMTWTFS'].map(c=>'<small>'+c+'</small>').join('')+'<i></i><i></i>'+arr(31).map(d=>'<button data-act="day" data-id="'+d+'" aria-label="December '+d+'" aria-pressed="'+h.days.includes(d)+'" '+(d>19||d<h.start?'disabled':'')+'><span style="'+(d===19?'box-shadow:0 0 0 2px var(--ink)':'')+'">'+d+'</span></button>').join('')+'</div></div><small style="text-align:center;margin-top:12px">Tap a date to update your history.</small>')
+root.querySelector('h1').textContent=h.name
+}
+}
+root.onclick=e=>{
+const b=e.target.closest('button')
+if(!b||b.disabled)return
+const a=b.dataset.act,j=Number(b.dataset.id)
+if(a==='settings')page=-3
+if(a==='new'){page=-2;draft='';pick=3;editing=-1;chosen='⭐'}
+if(a==='back')page=-1
+if(a==='edit'){editing=j;page=-2;draft=habits[j].name;pick=habits[j].i;chosen=iconOf(habits[j].icon)||emojis[pick]}
+if(a==='open')page=j
+if(a==='save'){const item={period:root.querySelector('select').selectedIndex,name:draft.trim(),icon:chosen,i:pick};if(editing>=0)Object.assign(habits[editing],item);else habits.push({...item,start:19,days:[]});page=-1}
+if(a==='toggle'||a==='day'){
+const h=habits[a==='day'?page:j],d=a==='day'?j:19
+h.days=h.days.includes(d)?h.days.filter(x=>x!==d):h.days.concat(d)
+}
+draw()
+}
+draw()
+})()
+</script>
+</body></html>
